@@ -306,6 +306,27 @@ int32_t xb_cmd_settings_number(int32_t cmd, int32_t value, xb_action* out,
 size_t xb_setting_count(void);
 int32_t xb_setting_get(size_t index, xb_setting_def* out);
 
+/* ---- Device classification ------------------------------------------------ */
+
+typedef struct xb_device {
+  char name[96];
+  char alias[96];
+  char icon[32];
+  int32_t paired;
+  int32_t trusted;
+  int32_t connected;
+  int32_t has_spp;
+} xb_device;
+
+size_t xb_sizeof_device(void);
+/* 1 when the device name matches the original app's discovery filter. */
+int32_t xb_device_is_target(const xb_device* device);
+int32_t xb_device_is_lg(const xb_device* device);
+/* Lower is better (0..8). */
+int32_t xb_device_tier(const xb_device* device);
+/* Higher is better; breaks ties inside a tier. */
+int32_t xb_device_score(const xb_device* device);
+
 /* ---- Client ----------------------------------------------------------- */
 
 xb_client* xb_client_new(void);

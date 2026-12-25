@@ -4,6 +4,7 @@
 #include "xboom/atlas.hpp"
 #include "xboom/classify.hpp"
 #include "xboom/commands.hpp"
+#include "xboom/devices.hpp"
 #include "xboom/frame.hpp"
 #include "xboom/runner.hpp"
 #include "xboom/session.hpp"
@@ -1169,6 +1170,48 @@ int32_t xb_setting_get(size_t index, xb_setting_def* out) {
     copy_text(out->options[i].label, source.options[i].label);
   }
   return XB_OK;
+}
+
+} // extern "C"
+
+// ---- device classification --------------------------------------------------
+
+namespace {
+
+xboom::devices::DeviceInfo to_device_info(const xb_device& source) {
+  xboom::devices::DeviceInfo info;
+  info.name = std::string(source.name, strnlen(source.name, sizeof(source.name)));
+  info.alias = std::string(source.alias, strnlen(source.alias, sizeof(source.alias)));
+  info.icon = std::string(source.icon, strnlen(source.icon, sizeof(source.icon)));
+  info.paired = source.paired != 0;
+  info.trusted = source.trusted != 0;
+  info.connected = source.connected != 0;
+  info.has_spp = source.has_spp != 0;
+  return info;
+}
+
+} // namespace
+
+extern "C" {
+
+size_t xb_sizeof_device(void) {
+  return sizeof(xb_device);
+}
+
+int32_t xb_device_is_target(const xb_device* device) {
+  return device != nullptr && xboom::devices::is_target(to_device_info(*device));
+}
+
+int32_t xb_device_is_lg(const xb_device* device) {
+  return device != nullptr && xboom::devices::is_lg(to_device_info(*device));
+}
+
+int32_t xb_device_tier(const xb_device* device) {
+  return device == nullptr ? 8 : xboom::devices::tier(to_device_info(*device));
+}
+
+int32_t xb_device_score(const xb_device* device) {
+  return device == nullptr ? 0 : xboom::devices::score(to_device_info(*device));
 }
 
 } // extern "C"
