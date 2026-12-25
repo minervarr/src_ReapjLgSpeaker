@@ -3,6 +3,7 @@
 
 #include "xboom/atlas.hpp"
 #include "xboom/classify.hpp"
+#include "xboom/commands.hpp"
 #include "xboom/frame.hpp"
 #include "xboom/runner.hpp"
 #include "xboom/session.hpp"
@@ -1007,6 +1008,167 @@ uint64_t xb_client_dropped_events(xb_client* client) {
     return 0;
   }
   return client->client.dropped_events();
+}
+
+} // extern "C"
+
+// ---- command builders -------------------------------------------------------
+
+namespace {
+
+int32_t export_actions(const std::vector<xboom::commands::Action>& actions,
+                       xb_action* out, std::size_t capacity,
+                       std::size_t* out_count, xb_error* error) noexcept {
+  if (out == nullptr || out_count == nullptr || capacity < actions.size()) {
+    set_error(error, XB_ERR_INVALID_ARGUMENT, "output buffer too small");
+    return XB_ERR_INVALID_ARGUMENT;
+  }
+  for (std::size_t i = 0; i < actions.size(); ++i) {
+    const xboom::commands::Action& source = actions[i];
+    xb_action& destination = out[i];
+    std::memset(&destination, 0, sizeof(destination));
+    destination.cmd = source.cmd;
+    destination.fixed_major =
+        source.fixed_major.has_value() ? *source.fixed_major : -1;
+    destination.payload_len = static_cast<uint32_t>(
+        std::min(source.payload.size(), std::size_t{XB_MAX_PAYLOAD}));
+    if (destination.payload_len != 0) {
+      std::memcpy(destination.payload, source.payload.data(),
+                  destination.payload_len);
+    }
+    copy_text(destination.label, source.label);
+  }
+  *out_count = actions.size();
+  return XB_OK;
+}
+
+template <typename Builder>
+int32_t run_builder(Builder&& build, xb_action* out, std::size_t capacity,
+                    std::size_t* out_count, xb_error* error) noexcept {
+  clear_error(error);
+  try {
+    return export_actions(build(), out, capacity, out_count, error);
+  } catch (const std::invalid_argument& failure) {
+    set_error(error, XB_ERR_INVALID_ARGUMENT, failure.what());
+    return XB_ERR_INVALID_ARGUMENT;
+  } catch (const std::exception& failure) {
+    set_error(error, XB_ERR_INTERNAL, failure.what());
+    return XB_ERR_INTERNAL;
+  }
+}
+
+} // namespace
+
+extern "C" {
+
+size_t xb_sizeof_action(void) {
+  return sizeof(xb_action);
+}
+
+size_t xb_sizeof_setting_def(void) {
+  return sizeof(xb_setting_def);
+}
+
+int32_t xb_cmd_lighting_theme(int32_t theme, int32_t beat, xb_action* out,
+                              size_t capacity, size_t* out_count,
+                              xb_error* error) {
+  return run_builder([&] { return xboom::commands::lighting_theme(theme, beat); },
+                     out, capacity, out_count, error);
+}
+
+int32_t xb_cmd_lighting_refresh(xb_action* out, size_t capacity,
+                                size_t* out_count, xb_error* error) {
+  return run_builder([&] { return xboom::commands::lighting_refresh(); }, out,
+                     capacity, out_count, error);
+}
+
+int32_t xb_cmd_party_beat(int32_t enabled, xb_action* out, size_t capacity,
+                          size_t* out_count, xb_error* error) {
+  return run_builder([&] { return xboom::commands::party_beat(enabled != 0); },
+                     out, capacity, out_count, error);
+}
+
+int32_t xb_cmd_jellybean(int32_t color, int32_t speed, int32_t beat,
+                         xb_action* out, size_t capacity, size_t* out_count,
+                         xb_error* error) {
+  return run_builder(
+      [&] { return xboom::commands::jellybean(color, speed, beat != 0); }, out,
+      capacity, out_count, error);
+}
+
+int32_t xb_cmd_eq_preset(int32_t preset, xb_action* out, size_t capacity,
+                         size_t* out_count, xb_error* error) {
+  return run_builder([&] { return xboom::commands::eq_preset(preset); }, out,
+                     capacity, out_count, error);
+}
+
+int32_t xb_cmd_eq_status(xb_action* out, size_t capacity, size_t* out_count,
+                         xb_error* error) {
+  return run_builder([&] { return xboom::commands::eq_status(); }, out, capacity,
+                     out_count, error);
+}
+
+int32_t xb_cmd_eq_reset(xb_action* out, size_t capacity, size_t* out_count,
+                        xb_error* error) {
+  return run_builder([&] { return xboom::commands::eq_reset(); }, out, capacity,
+                     out_count, error);
+}
+
+int32_t xb_cmd_sleep_timer(int32_t minutes, xb_action* out, size_t capacity,
+                           size_t* out_count, xb_error* error) {
+  return run_builder([&] { return xboom::commands::sleep_timer(minutes); }, out,
+                     capacity, out_count, error);
+}
+
+int32_t xb_cmd_settings_toggle(int32_t cmd, int32_t enabled, xb_action* out,
+                               size_t capacity, size_t* out_count,
+                               xb_error* error) {
+  return run_builder(
+      [&] { return xboom::commands::settings_toggle(cmd, enabled != 0); }, out,
+      capacity, out_count, error);
+}
+
+int32_t xb_cmd_settings_enum(int32_t cmd, int32_t value, xb_action* out,
+                             size_t capacity, size_t* out_count,
+                             xb_error* error) {
+  return run_builder([&] { return xboom::commands::settings_enum(cmd, value); },
+                     out, capacity, out_count, error);
+}
+
+int32_t xb_cmd_settings_number(int32_t cmd, int32_t value, xb_action* out,
+                               size_t capacity, size_t* out_count,
+                               xb_error* error) {
+  return run_builder(
+      [&] { return xboom::commands::settings_number(cmd, value); }, out,
+      capacity, out_count, error);
+}
+
+size_t xb_setting_count(void) {
+  return xboom::commands::settings().size();
+}
+
+int32_t xb_setting_get(size_t index, xb_setting_def* out) {
+  const auto& table = xboom::commands::settings();
+  if (out == nullptr || index >= table.size()) {
+    return XB_ERR_INVALID_ARGUMENT;
+  }
+  const xboom::commands::SettingDef& source = table[index];
+  std::memset(out, 0, sizeof(*out));
+  out->cmd = source.cmd;
+  out->kind = static_cast<int32_t>(source.kind);
+  out->minimum = source.minimum;
+  out->maximum = source.maximum;
+  copy_text(out->name, source.name);
+  copy_text(out->group, source.group);
+  copy_text(out->description, source.description);
+  const std::size_t count =
+      std::min(source.options.size(), std::size_t{XB_MAX_SETTING_OPTIONS});
+  out->option_count = static_cast<uint32_t>(count);
+  for (std::size_t i = 0; i < count; ++i) {
+    out->options[i].value = source.options[i].value;
+    copy_text(out->options[i].label, source.options[i].label);
+  }
+  return XB_OK;
 }
 
 } // extern "C"

@@ -43,6 +43,7 @@ add_library(xboom_core
   src/classify.cpp
   src/session.cpp
   src/runner.cpp
+  src/commands.cpp
 )
 add_library(xboom::core ALIAS xboom_core)
 set_target_properties(xboom_core PROPERTIES

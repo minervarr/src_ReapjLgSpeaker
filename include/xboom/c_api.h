@@ -234,6 +234,78 @@ const char* xb_lighting_mood_name(uint8_t value);
 const char* xb_jellybean_color_name(uint8_t value);
 const char* xb_mystyle_color_name(uint8_t value);
 
+/* ---- Command builders ---------------------------------------------------- */
+
+#define XB_MAX_ACTIONS 4u
+#define XB_MAX_SETTING_OPTIONS 4u
+
+typedef struct xb_action {
+  uint8_t cmd;
+  int32_t fixed_major; /* -1: use the learned device major */
+  uint32_t payload_len;
+  uint8_t payload[XB_MAX_PAYLOAD];
+  char label[XB_MAX_LABEL];
+} xb_action;
+
+typedef struct xb_setting_option {
+  int32_t value;
+  char label[32];
+} xb_setting_option;
+
+enum xb_setting_kind { XB_SETTING_TOGGLE = 0, XB_SETTING_ENUM = 1, XB_SETTING_NUMBER = 2 };
+
+typedef struct xb_setting_def {
+  uint8_t cmd;
+  int32_t kind;
+  int32_t minimum;
+  int32_t maximum;
+  uint32_t option_count;
+  char name[48];
+  char group[32];
+  char description[96];
+  xb_setting_option options[XB_MAX_SETTING_OPTIONS];
+} xb_setting_def;
+
+size_t xb_sizeof_action(void);
+size_t xb_sizeof_setting_def(void);
+
+/*
+ * Each builder fills up to `capacity` (>= XB_MAX_ACTIONS) actions, writes the
+ * count to *out_count and returns XB_OK, or XB_ERR_INVALID_ARGUMENT when a
+ * value does not fit one byte (the message goes to `error`, may be NULL).
+ * beat: -1 omits the party beat frame, 0/1 appends it.
+ */
+int32_t xb_cmd_lighting_theme(int32_t theme, int32_t beat, xb_action* out,
+                              size_t capacity, size_t* out_count,
+                              xb_error* error);
+int32_t xb_cmd_lighting_refresh(xb_action* out, size_t capacity,
+                                size_t* out_count, xb_error* error);
+int32_t xb_cmd_party_beat(int32_t enabled, xb_action* out, size_t capacity,
+                          size_t* out_count, xb_error* error);
+int32_t xb_cmd_jellybean(int32_t color, int32_t speed, int32_t beat,
+                         xb_action* out, size_t capacity, size_t* out_count,
+                         xb_error* error);
+int32_t xb_cmd_eq_preset(int32_t preset, xb_action* out, size_t capacity,
+                         size_t* out_count, xb_error* error);
+int32_t xb_cmd_eq_status(xb_action* out, size_t capacity, size_t* out_count,
+                         xb_error* error);
+int32_t xb_cmd_eq_reset(xb_action* out, size_t capacity, size_t* out_count,
+                        xb_error* error);
+int32_t xb_cmd_sleep_timer(int32_t minutes, xb_action* out, size_t capacity,
+                           size_t* out_count, xb_error* error);
+int32_t xb_cmd_settings_toggle(int32_t cmd, int32_t enabled, xb_action* out,
+                               size_t capacity, size_t* out_count,
+                               xb_error* error);
+int32_t xb_cmd_settings_enum(int32_t cmd, int32_t value, xb_action* out,
+                             size_t capacity, size_t* out_count,
+                             xb_error* error);
+int32_t xb_cmd_settings_number(int32_t cmd, int32_t value, xb_action* out,
+                               size_t capacity, size_t* out_count,
+                               xb_error* error);
+
+size_t xb_setting_count(void);
+int32_t xb_setting_get(size_t index, xb_setting_def* out);
+
 /* ---- Client ----------------------------------------------------------- */
 
 xb_client* xb_client_new(void);
