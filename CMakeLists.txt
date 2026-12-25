@@ -8,7 +8,6 @@ include(CMakePackageConfigHelpers)
 include(CTest)
 
 option(BUILD_SHARED_LIBS "Build shared libraries" OFF)
-option(XBOOM_PLATFORM_LINUX "Build the Linux/BlueZ platform layer" ON)
 option(XBOOM_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -60,40 +59,14 @@ target_include_directories(xboom_core
 target_link_libraries(xboom_core PUBLIC Threads::Threads)
 xboom_apply_warnings(xboom_core)
 
-if(XBOOM_PLATFORM_LINUX AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  # rfcomm.h is not self-contained: it expects bluetooth.h and the fixed-width
-  # integer types to be visible first. Check the combination the platform
-  # source actually uses.
-  check_cxx_source_compiles("
-    #include <cstdint>
-    #include <bluetooth/bluetooth.h>
-    #include <bluetooth/rfcomm.h>
-    int main() { return 0; }
-  " XBOOM_HAVE_BLUEZ_RFCOMM)
-  if(XBOOM_HAVE_BLUEZ_RFCOMM)
-    add_library(xboom_platform_linux
-      platform/linux/src/rfcomm.cpp
-    )
-    add_library(xboom::platform_linux ALIAS xboom_platform_linux)
-    set_target_properties(xboom_platform_linux PROPERTIES
-      EXPORT_NAME platform_linux
-      VERSION ${PROJECT_VERSION}
-      SOVERSION 0)
-
-    target_compile_features(xboom_platform_linux PUBLIC cxx_std_17)
-    target_include_directories(xboom_platform_linux
-      PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/platform/linux/include>
-        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
-    )
-    target_link_libraries(xboom_platform_linux PUBLIC xboom_core)
-    xboom_apply_warnings(xboom_platform_linux)
-  else()
-    message(WARNING
-      "BlueZ headers (bluetooth/rfcomm.h) not found; "
-      "xboom_platform_linux will not be built")
-  endif()
-endif()
+# Portable C ABI (xboom/c_api.h) plus the attach point for platform links
+# (xboom/c_api_link.hpp). An OBJECT library, so a platform repository can fold
+# the objects into its own shared library with a version script.
+add_library(xboom_c OBJECT src/c_api.cpp)
+add_library(xboom::c ALIAS xboom_c)
+set_target_properties(xboom_c PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(xboom_c PUBLIC xboom_core)
+xboom_apply_warnings(xboom_c)
 
 install(TARGETS xboom_core
   EXPORT xboomTargets
@@ -103,21 +76,7 @@ install(TARGETS xboom_core
   INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
 
-if(TARGET xboom_platform_linux)
-  install(TARGETS xboom_platform_linux
-    EXPORT xboomTargets
-    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-    INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
-  )
-endif()
-
 install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-if(TARGET xboom_platform_linux)
-  install(DIRECTORY platform/linux/include/
-          DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-endif()
 
 install(EXPORT xboomTargets
   FILE xboomTargets.cmake
