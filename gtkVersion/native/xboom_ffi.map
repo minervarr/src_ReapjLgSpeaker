@@ -1,6 +1,0 @@
-{
-  global:
-    xb_*;
-  local:
-    *;
-};
