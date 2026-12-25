@@ -1,0 +1,30 @@
+# Local toolchain (node, jadx, ...): large, reproducible, not project source
+.tools/
+
+# Build output
+build/
+build-*/
+compile_commands.json
+*.o
+*.a
+*.so
+*.dylib
+*.dll
+*.exe
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# Vendor inputs and regenerable decompiler output: kept on local disk only,
+# never pushed (large; jadx/apktool trees can be regenerated from the APK).
+*.xapk
+prototype/work/
+
+# Editor/OS noise
+.DS_Store
+*.swp
+*~
+.idea/
