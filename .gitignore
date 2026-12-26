@@ -28,3 +28,7 @@ __pycache__/
 # Vendor inputs and regenerable decompiler output: kept on local disk only,
 .venv/
 *.xapk
+
+# clangd-ready: compilation database links, cache and workspace config (never versioned)
+.cache/
+.clangd

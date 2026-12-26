@@ -5,7 +5,6 @@ project(xboom VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 include(CheckCXXSourceCompiles)
 include(CMakePackageConfigHelpers)
-include(CTest)
 
 option(BUILD_SHARED_LIBS "Build shared libraries" OFF)
 option(XBOOM_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
@@ -50,7 +49,8 @@ add_library(xboom::core ALIAS xboom_core)
 set_target_properties(xboom_core PROPERTIES
   EXPORT_NAME core
   VERSION ${PROJECT_VERSION}
-  SOVERSION 0)
+  SOVERSION 0
+  POSITION_INDEPENDENT_CODE ON)
 
 target_compile_features(xboom_core PUBLIC cxx_std_17)
 target_include_directories(xboom_core

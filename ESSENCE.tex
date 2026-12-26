@@ -1,0 +1,56 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}\usepackage{lmodern}\usepackage[margin=2.2cm]{geometry}\usepackage{enumitem}
+\newcommand{\code}[1]{\texttt{#1}}
+\title{ESSENCE: src\_LgSpeakerControl}\author{Minervarr}\date{2026-12-26}
+\begin{document}\maketitle
+
+\section{What the essential code is and does}
+The complete, portable driver for LG XBOOM Bluetooth speakers (tested on the LG-PL7) over their SPP/RFCOMM serial link. The whole repo is
+the essential part; everything needed to use the driver from C++ or through a C ABI is inside, with no operating-system code:
+\begin{itemize}[nosep]
+\item \code{frame.hpp}, \code{types.hpp}: frame codec (build, parse, checksum, keepalive), byte types, \code{BluetoothAddress}.
+\item \code{atlas.hpp}, \code{classify.hpp}: the 99-row command atlas with payload shapes and risk metadata; classification of frames.
+\item \code{session.hpp}: passive state machine (learns speaker state, builds queries and commands, App Connect acknowledgement). Time is an argument.
+\item \code{runner.hpp}: optional background reader and keepalive threads around a \code{Session} over an \code{ITransport}.
+\item \code{commands.hpp}: command payload builders (lighting, EQ, settings, sleep timer) and the settings catalogue.
+\item \code{devices.hpp}: speaker name filter and ranking rules (application policy as pure functions).
+\item \code{transport.hpp}: \code{ITransport}, the abstract byte link. The only thing a platform must provide.
+\item \code{c\_api.h}, \code{c\_api\_link.hpp}: versioned C ABI (\code{XB\_FFI\_VERSION}) with an opaque client, fixed-layout state and
+      events, risk gating (firmware \code{0x0E} and factory/reset \code{0x46} are refused), and \code{attach\_link()}, the single call a platform uses to give the client its transport.
+\end{itemize}
+Targets: \code{xboom\_core} (static, position independent code, so it can be folded into shared libraries) and \code{xboom\_c} (object library with the C ABI). Namespace and include folder are \code{xboom} (kept on purpose: renaming would break every consumer; only the repository name is \code{LgSpeakerControl}).
+
+\section{What is deliberately NOT inside, and why}
+\begin{itemize}[nosep]
+\item The Linux/BlueZ RFCOMM transport and the C ABI shared library \code{libxboom\_ffi.so}: they used to be the repo
+      \code{src\_linux\_LgSpeakerControl}. It produced no GUI or CLI, so by decision of the author (2026-12-26) that code is a test/prototype
+      in \code{test\_LgSpeakerControl/linux/}, and the way to connect the driver to Linux is a copy-paste recipe in
+      \code{doc\_LgSpeakerControl/USAGE\_AND\_LINUX.tex}. Any other OS socket code stays out for the same reason.
+\item Tests, the Python prototype and the GTK example, captures (\code{.btsnoop}), analysis evidence: \code{test\_} and \code{doc\_}.
+\item Device discovery (\code{bluetoothctl}), pairing, configuration files and personal settings (last address, preferred equalizer): application policy.
+\item Any user interface. No CLI, TUI or GUI.
+\end{itemize}
+
+\section{What each platform repo or application must provide}
+There is no platform repo of this project. An application on a platform provides, in its own platform repo:
+\begin{enumerate}[nosep]
+\item an \code{ITransport} over the platform Bluetooth serial socket (Linux: BlueZ RFCOMM; Android: \code{BluetoothSocket}; Windows: Winsock), with a thread-safe \code{close()} that wakes a blocked \code{receive\_some()};
+\item the choice of RFCOMM channel (probe: send the keepalive, accept the first channel that answers with a valid frame) and the replay of the probe bytes into the \code{Session} before \code{SessionRunner::start()};
+\item its own build, packaging and UI. Details and working code: the recipe in \code{doc\_LgSpeakerControl}.
+\end{enumerate}
+
+\section{Libraries bundled}
+None. Only the C++17 standard library and threads (\code{Threads::Threads}).
+
+\section{How another application embeds it}
+Add this repo as a submodule in a folder named exactly \code{LgSpeakerControl} (never \code{xboom}), then
+\code{add\_subdirectory(LgSpeakerControl)} and link \code{xboom\_core}. It configures standalone with only CMake 3.20 and a C++17 compiler; it has no options that need the platform. For a shared library with the C ABI, add \code{\$<TARGET\_OBJECTS:xboom\_c>} to your own library.
+Consumers must change: the dependants that bundled this repo as \code{framework/xboom} must move it to \code{framework/LgSpeakerControl}, and the ones that bundled \code{src\_linux\_LgSpeakerControl} as \code{framework/xboom\_linux} must drop it and use their own Linux transport (recipe in doc).
+
+\section{Decisions}
+\begin{itemize}[nosep]
+\item 2026-12-26: removed \code{include(CTest)} (no tests live here); made \code{xboom\_core} position independent (the Linux shared library folds it in; before, the removed platform repo forced the flag).
+\item 2026-12-26: kept the \code{xboom} include folder, namespace, target and CMake package names (compatibility). Undo/rename later only together with all dependants.
+\item 2026-12-26: kept \code{.clang-format} (formatting configuration of the code, not documentation).
+\end{itemize}
+\end{document}
